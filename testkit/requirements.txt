@@ -1,0 +1,8 @@
+paddlepaddle==3.3.1
+paddleocr==3.8.0
+ctranslate2==4.9.3
+sentencepiece==0.2.3
+pillow-heif==1.9.0
+pillow>=10
+huggingface_hub>=0.30
+akhet[cpu,hub,translate] @ git+https://github.com/AIRI-Institute/akhet@f49249e9ddb7d2545676cb229c759516f49d63f8#subdirectory=pipeline

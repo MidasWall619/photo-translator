@@ -1,0 +1,4 @@
+#!/bin/bash
+cd "$(dirname "$0")"
+[ -x .venv/bin/python ] || { echo "Run this first:  bash setup.sh"; exit 1; }
+exec .venv/bin/python kit.py "$@"

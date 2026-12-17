@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Model contest</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191312);--ink:light-dark(#1b1412,#f7efec);--soft:light-dark(#6b5c57,#b9a8a2);--line:light-dark(#e3dad6,#41332f);--red:light-dark(#c93014,#b92c12)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Avenir Next",system-ui,sans-serif}
+button,select{font:inherit;color:inherit;min-height:42px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);padding:0 14px;font-weight:600;cursor:pointer}
+:focus-visible{outline:3px solid #3b7bff;outline-offset:2px}
+header{background:var(--red);color:#fff;padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+header select,header button{color:#1b1412;background:#fff;border:0}h1{font-size:20px;margin:0;flex:1}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:calc(100vh - 66px)}
+#photo{background:#2a1d1a;color:#fff;display:grid;place-items:center;padding:16px}#photo img{max-width:100%;max-height:calc(100vh - 100px);object-fit:contain}#photo p{font-size:36px;line-height:1.35;text-align:center;margin:0}
+#side{padding:20px;overflow:auto}h2{font-size:18px;margin:24px 0 6px}h2:first-child{margin-top:0}
+.soft{color:var(--soft)}.row{border-top:1px solid var(--line);padding:12px 0}.row p{margin:0 0 8px;font-size:19px;line-height:1.35}.row .t{font-size:17px}
+.pick{display:flex;flex-wrap:wrap;gap:8px}.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.warn{color:light-dark(#a3260f,#ff9c86);font-size:15px!important}
+nav{display:flex;gap:8px;margin-top:20px}nav button{flex:1}nav .next{background:var(--red);color:#fff;border-color:var(--red)}
+#report{padding:24px 20px;max-width:980px;margin:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}td:nth-child(n+2),th:nth-child(n+2){text-align:right}.win td{font-weight:700}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}#photo img{max-height:50vh}}
+</style></head><body>
+<header><h1>Model contest</h1><span id="prog"></span><select id="lang" aria-label="Language"></select><button id="swap">See results</button></header>
+<main id="judge"><section id="photo"></section><section id="side"></section></main><section id="report" hidden></section>
+<script>
+const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+let D,at=0,view=[];
+const keys=c=>[...c.options.map(o=>o.key),...c.reads.filter(r=>r.acc==null).map(r=>r.key)];
+const sc=c=>D.scores[c.id]??={},skipped=new Set(),finished=c=>skipped.has(c.id)||keys(c).every(k=>k in sc(c));
+const title=s=>s.replace(/-/g,' ').replace(/^./,c=>c.toUpperCase());
+async function put(c,key,v){const old=sc(c)[key];if(v==null)delete sc(c)[key];else sc(c)[key]=v;draw();
+ try{const r=await fetch('/score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:c.id,key,v})});if(!r.ok)throw 0}
+ catch{if(old==null)delete sc(c)[key];else sc(c)[key]=old;draw();$('prog').textContent='Not saved. Is bash kit judge still running?'}}
+function picks(c,key,names){const d=E('div','pick');names.forEach((n,i)=>{const v=2-i,b=E('button','',n),on=sc(c)[key]===v;b.setAttribute('aria-pressed',on);b.onclick=()=>put(c,key,on?null:v);d.append(b)});return d}
+function text(a,cls){const p=E('p',cls,a.join('\n'));p.dir='auto';p.style.whiteSpace='pre-line';return p}
+function draw(){
+ $('prog').textContent=`${view.filter(finished).length} of ${view.length} done`;const c=view[at],P=$('photo'),S=$('side');P.replaceChildren();S.replaceChildren();
+ if(!c){S.append(E('p','','Nothing here yet. Add photos, then run bash kit run'));return}
+ if(c.image){const i=E('img');i.src='/img/'+c.image;i.alt='Photo being judged';P.append(i)}else P.append(text(c.src));
+ S.append(E('h2','',`${title(c.lang)}, ${at+1} of ${view.length}`));
+ if(c.ref){S.append(E('p','soft','Known meaning: '+c.ref))}else S.append(E('p','soft','No known meaning for this one. Press Not sure if you can’t tell.'));
+ if(c.reads.length){S.append(E('h2','','Was it read correctly?'));c.reads.forEach(r=>{const d=E('div','row');d.append(text(r.text.length?r.text:['(found nothing)'],'t'));d.append(r.acc!=null?E('p','soft',`Checked against your text: ${Math.round(r.acc*100)}% right`):picks(c,r.key,['All of it','Most','Little or none']));S.append(d)})}
+ S.append(E('h2','','How good is each translation?'));if(!c.options.length)S.append(E('p','soft','No translations for this one.'));
+ c.options.forEach(o=>{const d=E('div','row');d.append(text(o.out));if(o.missing.length)d.append(E('p','warn','Number missing or changed: '+o.missing.join(', ')));d.append(picks(c,o.key,['Right','Partly','Wrong']));S.append(d)});
+ const n=E('nav'),a=E('button','','Back'),b=E('button','','Not sure'),z=E('button','next','Next');a.onclick=()=>go(at-1);b.onclick=()=>{skipped.add(c.id);go(at+1)};z.onclick=()=>go(at+1);n.append(a,b,z);S.append(n)}
+function go(i){at=Math.max(0,Math.min(view.length-1,i));draw();$('side').scrollTop=0;scrollTo(0,0)}
+function pick(){const l=$('lang').value;view=D.cards.filter(c=>!l||c.lang===l);const i=view.findIndex(c=>!finished(c));go(i<0?0:i)}
+async function results(){const r=await(await fetch('/report')).json(),R=$('report');R.replaceChildren();
+ for(const[l,v]of Object.entries(r)){R.append(E('h2','',title(l)+(v.winner?`: ${v.winner}`:'')));if(v.tie.length)R.append(E('p','soft','Close behind: '+v.tie.join(', ')));
+  const t=E('table'),h=E('tr');['Model','Your score','Judged','Similarity','Seconds'].forEach(x=>h.append(E('th','',x)));t.append(h);
+  const add=(n,x,w)=>{const tr=E('tr',w?'win':'');[n,x.score??'–',x.judged,x.auto??'–',x.sec??'–'].forEach(y=>tr.append(E('td','',y)));t.append(tr)};
+  v.readers.forEach(x=>add('Reading: '+x.reader,x));v.translators.forEach(x=>add(x.name,x,x.name===v.winner));R.append(t)}
+ R.append(E('p','soft','Similarity compares with the known meaning automatically. It is a hint only. Fewer than 8 judged items in a language isn’t a firm result.'))}
+$('swap').onclick=async()=>{const s=$('report').hidden;if(s)await results();$('report').hidden=!s;$('judge').hidden=s;$('swap').textContent=s?'Back to judging':'See results'};
+$('lang').onchange=pick;
+fetch('/data').then(r=>r.json()).then(d=>{D=d;const o=E('option','','All languages');o.value='';$('lang').append(o);[...new Set(d.cards.map(c=>c.lang))].forEach(l=>{const o=E('option','',title(l));o.value=l;$('lang').append(o)});pick()});
+</script></body></html>
