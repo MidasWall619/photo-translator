@@ -1,0 +1,8 @@
+{
+  "appId": "app.transitionals.android",
+  "appName": "Transitionals",
+  "webDir": "web",
+  "android": {
+    "backgroundColor": "#0f1115"
+  }
+}

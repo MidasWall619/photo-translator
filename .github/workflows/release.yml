@@ -1,0 +1,129 @@
+name: Release apps
+
+# Builds Transitionals for Windows, Mac, Linux and Android and publishes the
+# install files as a GitHub release named after app/package.json's version.
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['app/**', '.github/workflows/release.yml']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+      - run: npm test
+
+  desktop:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, flag: --win }
+          # Apple-silicon runners were often unavailable; the Intel one builds both Mac versions.
+          - { os: macos-15-intel, flag: --mac }
+          - { os: ubuntu-latest, flag: --linux }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+      - run: npm run dist -- ${{ matrix.flag }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            app/dist/*.exe
+            app/dist/*.dmg
+            app/dist/*.AppImage
+            app/dist/*.deb
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+      - name: Make the Android project
+        run: |
+          npm run vendor
+          npx cap add android
+          node scripts/android-setup.mjs
+      - name: Build
+        working-directory: app/android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Sign
+        env:
+          # Optional: add these repository secrets to keep one signing key, so
+          # updates install over the old app. Without them each build gets a
+          # new key and the old app must be uninstalled first.
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.jks
+            PASS="$ANDROID_KEYSTORE_PASSWORD"
+          else
+            PASS=transitionals
+            keytool -genkeypair -keystore release.jks -storepass "$PASS" -keypass "$PASS" -alias transitionals \
+              -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Transitionals"
+          fi
+          mkdir -p dist
+          "$TOOLS/zipalign" -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$TOOLS/apksigner" sign --ks release.jks --ks-pass "pass:$PASS" --out "dist/Transitionals-$VERSION-android.apk" aligned.apk
+          "$TOOLS/apksigner" verify "dist/Transitionals-$VERSION-android.apk"
+          rm -f release.jks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          if-no-files-found: error
+          path: app/dist/*.apk
+
+  release:
+    needs: [desktop, android]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          ls -la ../files
+          # Each build replaces the files of the same version.
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release delete "$TAG" --cleanup-tag -y; fi
+          gh release create "$TAG" ../files/* --target "$GITHUB_SHA" --prerelease \
+            --title "Transitionals $VERSION" --notes-file RELEASE_NOTES.md

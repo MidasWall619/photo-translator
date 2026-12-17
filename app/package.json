@@ -1,0 +1,121 @@
+{
+  "name": "transitionals",
+  "productName": "Transitionals",
+  "version": "0.1.0",
+  "description": "Point at a sign, menu or page and read it in your language. Works offline once a language is downloaded.",
+  "author": "Transitionals",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "start": "npm run vendor && electron .",
+    "dist": "npm run vendor && electron-builder --publish never",
+    "android": "npm run vendor && cap sync android"
+  },
+  "devDependencies": {
+    "@browsermt/bergamot-translator": "^0.4.9",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/file-transfer": "^3.0.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2",
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "tesseract.js": "^7.0.0"
+  },
+  "homepage": "https://github.com/MidasWall619/photo-translator",
+  "build": {
+    "appId": "app.transitionals.desktop",
+    "productName": "Transitionals",
+    "copyright": "Transitionals",
+    "directories": {
+      "output": "dist",
+      "buildResources": "resources"
+    },
+    "files": [
+      "electron/**",
+      "web/**",
+      "resources/icon.png",
+      "package.json",
+      "!web/package.json"
+    ],
+    "artifactName": "Transitionals-${version}-${os}-${arch}.${ext}",
+    "afterPack": "scripts/after-pack.cjs",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "resources/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Transitionals-${version}-windows-${arch}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "Transitionals-${version}-windows-${arch}-portable.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "icon": "resources/icon.png",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Transitionals uses the camera to read and translate signs, menus and pages."
+      }
+    },
+    "dmg": {
+      "artifactName": "Transitionals-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Utility",
+      "icon": "resources/icon.png",
+      "maintainer": "Transitionals <transitionals@users.noreply.github.com>",
+      "synopsis": "Translate signs, menus and pages offline",
+      "syncDesktopName": true
+    },
+    "publish": null
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MidasWall619/photo-translator.git"
+  },
+  "desktopName": "transitionals.desktop"
+}

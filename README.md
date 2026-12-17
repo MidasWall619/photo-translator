@@ -15,10 +15,15 @@ The project doc is the source of truth: https://claude.ai/artifact/DkZ6uN67K7jnD
 - [ ] **7. Notes and questions**
 - [ ] **8. Android version**
 
+## Download
+
+Transitionals for Android, Windows, Mac and Linux: [latest release](https://github.com/MidasWall619/photo-translator/releases). How to install each one is on the release page.
+
 ## What's here
 
 | Folder | What it is |
 | --- | --- |
+| `app/` | Transitionals for Android, Windows, Mac and Linux. See [app/README.md](app/README.md) |
 | `testkit/` | Compares the reading and translation models on your own photos |
 | `engine/` | Shared C++ engine for both phones. No dependencies |
 | `tests/` | Engine tests |
