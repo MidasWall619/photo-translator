@@ -1,4 +1,4 @@
-# Photo translator
+# Transitionals
 
 Point a phone at a sign, menu or inscription and the translation is painted over the original words. Works with no connection. iPhone first, then a lighter Android version. A personal project, not for release.
 
@@ -7,9 +7,9 @@ The project doc is the source of truth: https://claude.ai/artifact/DkZ6uN67K7jnD
 ## Status: phase 1 ready to run, phase 2 started
 
 - [ ] **1. Model contest on the Mac.** The [test kit](testkit/README.md) is written. Next: run it on the Mac and judge.
-- [ ] **2. Shared engine.** The parts that don't depend on which models win are done and tested. Next: plug in the winners.
+- [ ] **2. Shared engine.** The parts that don't depend on which models win are done and tested, with a C interface the phones call. Next: plug in the winners.
 - [ ] **3. iPhone speed check** on the iPhone 15 Pro Max
-- [ ] **4. iPhone app**
+- [ ] **4. iPhone app.** Started: the [app shell](ios/README.md) is written, with Apple's on-device reader and translator standing in until phase 1 picks the models. Next: build it in Xcode on the Mac.
 - [ ] **5. Hieroglyph mode**
 - [ ] **6. Runes and Old Norse**
 - [ ] **7. Notes and questions**
@@ -20,6 +20,7 @@ The project doc is the source of truth: https://claude.ai/artifact/DkZ6uN67K7jnD
 | Folder | What it is |
 | --- | --- |
 | `testkit/` | Compares the reading and translation models on your own photos |
+| `ios/` | The iPhone app, in SwiftUI |
 | `engine/` | Shared C++ engine for both phones. No dependencies |
 | `tests/` | Engine tests |
 | `tools/web-prototype.html` | The first prototype, for reference. It needs Claude, so it isn't offline |
@@ -34,6 +35,7 @@ The project doc is the source of truth: https://claude.ai/artifact/DkZ6uN67K7jnD
 | `Checks` | Flags changed numbers, repetition and runaway length |
 | `Runes` | Turns runes into letters, with every possible reading |
 | `Languages` | Which readers and translators to use for each language |
+| `pt.h` | The plain C interface Swift and Android call, returning JSON |
 
 Build and test:
 

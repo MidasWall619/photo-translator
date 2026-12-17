@@ -1,0 +1,35 @@
+# Generates Transitionals.xcodeproj. On the Mac: brew install xcodegen, then
+# run `xcodegen` in this folder. The .xcodeproj itself isn't kept in git.
+name: Transitionals
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CLANG_CXX_LANGUAGE_STANDARD: c++17
+targets:
+  Transitionals:
+    type: application
+    platform: iOS
+    sources:
+      - path: Transitionals
+      - path: ../engine/src
+        group: Engine
+    settings:
+      base:
+        PRODUCT_NAME: Transitionals
+        PRODUCT_BUNDLE_IDENTIFIER: com.midaswall619.transitionals
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Transitionals
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSCameraUsageDescription: Take a photo of a sign or menu to translate it.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Save translated photos to your library.
+        SWIFT_OBJC_BRIDGING_HEADER: Transitionals/Bridging-Header.h
+        HEADER_SEARCH_PATHS: $(SRCROOT)/../engine/include
