@@ -34,3 +34,21 @@ jobs:
           python -m unittest discover -s testkit/tests -v
           bash -n testkit/setup.sh
           bash -n testkit/kit
+
+  # The iPhone app, built for the simulator on GitHub's Mac. No signing needed.
+  ios-app:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen
+      - name: Build for the simulator
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project ios/Transitionals.xcodeproj -scheme Transitionals \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: .*(deprecated|Sendable)" || true
+          grep -q "BUILD SUCCEEDED" build.log
