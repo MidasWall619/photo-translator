@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>Transitionals</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <select id="from" aria-label="Translate from"></select>
+    <button id="swap" class="icon" aria-label="Swap languages" title="Swap languages">⇄</button>
+    <select id="to" aria-label="Translate to"></select>
+  </header>
+
+  <div id="status" class="status" hidden>
+    <span id="status-text"></span>
+    <div class="meter"><div id="status-meter"></div></div>
+  </div>
+
+  <main>
+    <section id="tab-camera" class="tab">
+      <div class="viewer" id="camera-viewer">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div id="camera-message" class="placeholder">Starting the camera…</div>
+      </div>
+      <div class="actions">
+        <button id="live" class="secondary" aria-pressed="true">Live: on</button>
+        <button id="capture" class="primary">Capture</button>
+        <button id="flip" class="secondary" hidden>Switch camera</button>
+      </div>
+    </section>
+
+    <section id="tab-photo" class="tab" hidden>
+      <div class="viewer" id="photo-viewer">
+        <canvas id="photo"></canvas>
+        <div id="photo-empty" class="placeholder">
+          <p>Choose a picture of a sign, menu or page.</p>
+          <p class="hint">You can also drop or paste a picture here.</p>
+        </div>
+      </div>
+      <div class="actions">
+        <label class="button secondary">Choose picture<input id="pick" type="file" accept="image/*" hidden></label>
+        <label class="button secondary mobile-only">Take photo<input id="snap" type="file" accept="image/*" capture="environment" hidden></label>
+        <button id="save" class="primary" disabled>Save</button>
+      </div>
+      <p class="hint center" id="hold-hint" hidden>Press and hold the picture to see the original.</p>
+      <ol id="lines" class="lines"></ol>
+    </section>
+
+    <section id="tab-type" class="tab" hidden>
+      <textarea id="type-in" rows="5" placeholder="Type or paste text"></textarea>
+      <div class="actions"><button id="type-go" class="primary">Translate</button></div>
+      <div id="type-out" class="output" aria-live="polite"></div>
+    </section>
+
+    <section id="tab-languages" class="tab" hidden>
+      <h2>Downloaded</h2>
+      <p class="hint">Each language downloads once the first time you use it, then works with no connection.</p>
+      <ul id="downloads" class="downloads"></ul>
+      <h2>About</h2>
+      <p class="hint" id="about"></p>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-tab="camera" class="active">Camera</button>
+    <button data-tab="photo">Photo</button>
+    <button data-tab="type">Type</button>
+    <button data-tab="languages">Languages</button>
+  </nav>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
