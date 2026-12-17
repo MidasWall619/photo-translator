@@ -9,7 +9,7 @@ The project doc is the source of truth: https://claude.ai/artifact/DkZ6uN67K7jnD
 - [ ] **1. Model contest on the Mac.** The [test kit](testkit/README.md) is written. Next: run it on the Mac and judge.
 - [ ] **2. Shared engine.** The parts that don't depend on which models win are done and tested, with a C interface the phones call. Next: plug in the winners.
 - [ ] **3. iPhone speed check** on the iPhone 15 Pro Max
-- [ ] **4. iPhone app.** Started: the [app shell](ios/README.md) is written, with Apple's on-device reader and translator standing in until phase 1 picks the models. Next: build it in Xcode on the Mac.
+- [ ] **4. iPhone app.** Started: the [app](ios/README.md) is written, with live translation, video recording with a timestamped transcript, and painted pictures. Apple's on-device reader and translator stand in until phase 1 picks the models. Next: build it in Xcode on the Mac.
 - [ ] **5. Hieroglyph mode**
 - [ ] **6. Runes and Old Norse**
 - [ ] **7. Notes and questions**
@@ -33,6 +33,8 @@ The project doc is the source of truth: https://claude.ai/artifact/DkZ6uN67K7jnD
 | `Colours` | Finds the sign's paper and ink colors, and keeps them readable |
 | `TextFit` | Wraps and sizes the translation to fit, turned sideways on tall signs |
 | `Checks` | Flags changed numbers, repetition and runaway length |
+| `Tracking` | Follows sentences across live camera frames and votes on their words |
+| `Transcript` | Turns a recording into a timestamped transcript and subtitles |
 | `Runes` | Turns runes into letters, with every possible reading |
 | `Languages` | Which readers and translators to use for each language |
 | `pt.h` | The plain C interface Swift and Android call, returning JSON |

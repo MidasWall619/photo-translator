@@ -99,16 +99,31 @@ enum Engine {
         pt_box(x0: Float(r.minX), y0: Float(r.minY), x1: Float(r.maxX), y1: Float(r.maxY))
     }
 
-    /// Joins lines into sentences before they are translated.
-    static func group(_ lines: [ReadLine]) -> [EngineBlock] {
+    fileprivate static func take<T: Decodable>(_ json: UnsafeMutablePointer<CChar>?) -> T? { take(T.self, json) }
+
+    fileprivate static func text(_ json: UnsafeMutablePointer<CChar>?) -> String {
+        guard let json else { return "" }
+        defer { pt_free(json) }
+        return String(cString: json)
+    }
+
+    /// Lends the engine lines as C structs for the length of `body`.
+    fileprivate static func withLines<T>(_ lines: [ReadLine], _ body: (UnsafePointer<pt_line>?, Int) -> T) -> T {
         let texts = lines.map { strdup($0.text) }
         defer { texts.forEach { free($0) } }
-        var input = zip(lines, texts).map { line, text in
+        let input = zip(lines, texts).map { line, text in
             pt_line(text: UnsafePointer(text), confidence: line.confidence, box: box(line.rect))
         }
-        let count = input.count
-        return take([EngineBlock].self, pt_group_lines(&input, count)) ?? []
+        return input.withUnsafeBufferPointer { body($0.baseAddress, $0.count) }
     }
+
+    /// Joins lines into sentences before they are translated.
+    static func group(_ lines: [ReadLine]) -> [EngineBlock] {
+        withLines(lines) { take([EngineBlock].self, pt_group_lines($0, $1)) } ?? []
+    }
+
+    /// 1 for the same text, 0 for nothing in common.
+    static func similarity(_ a: String, _ b: String) -> Double { pt_similarity(a, b) }
 
     /// The sign's paper and ink, kept readable.
     static func colours(of image: RGBAImage, in rect: CGRect) -> (paper: UIColor, ink: UIColor) {
@@ -137,6 +152,57 @@ enum Engine {
     }
 
     static let languages: [EngineLanguage] = take([EngineLanguage].self, pt_languages()) ?? []
+}
+
+/// A sentence followed across live camera frames.
+struct LiveTrack: Decodable, Identifiable, Hashable {
+    let id: Int
+    let text: String
+    let version: Int
+    let confidence: Float
+    let box: [Float]
+    let firstSeen: Double
+    let lastSeen: Double
+    let hits: Int
+    let stable: Bool
+
+    var rect: CGRect {
+        guard box.count == 4 else { return .zero }
+        return CGRect(x: CGFloat(box[0]), y: CGFloat(box[1]), width: CGFloat(box[2] - box[0]), height: CGFloat(box[3] - box[1]))
+    }
+}
+
+/// Groups each frame's lines and follows them. Use from one thread at a time.
+final class Tracker {
+    private let handle: OpaquePointer? = pt_tracker_new()
+    deinit { pt_tracker_free(handle) }
+
+    func update(_ lines: [ReadLine], time: Double) -> [LiveTrack] {
+        Engine.withLines(lines) { Engine.take(pt_tracker_update(handle, $0, $1, time)) } ?? []
+    }
+}
+
+struct TranscriptEntry: Codable, Hashable, Identifiable {
+    let track: Int
+    let start: Double
+    let end: Double
+    let original: String
+    let translation: String
+    var id: String { "\(track)-\(start)" }
+}
+
+/// What was on screen while recording, with times from the start of the video.
+final class TranscriptBuilder {
+    private let handle: OpaquePointer? = pt_transcript_new()
+    deinit { pt_transcript_free(handle) }
+
+    func note(track: Int, start: Double, end: Double, original: String, translation: String?) {
+        pt_transcript_note(handle, Int32(track), start, end, original, translation ?? "")
+    }
+
+    var entries: [TranscriptEntry] { Engine.take(pt_transcript_json(handle)) ?? [] }
+    var text: String { Engine.text(pt_transcript_text(handle)) }
+    var subtitles: String { Engine.text(pt_transcript_srt(handle)) }
 }
 
 extension UIColor {

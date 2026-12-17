@@ -8,13 +8,12 @@ struct PickedPhoto: Identifiable, Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
-/// Take or choose a photo, and say what language it's in.
+/// Choose a photo from the library, and say what language it's in. New photos are taken on the Live screen.
 struct PhotoView: View {
     @AppStorage("targetLanguage") private var target = "en"
     @AppStorage("sourceLanguage") private var source = ""    // empty: detect
     @State private var item: PhotosPickerItem?
     @State private var picked: PickedPhoto?
-    @State private var showCamera = false
 
     var body: some View {
         NavigationStack {
@@ -23,7 +22,7 @@ struct PhotoView: View {
                 Image(systemName: "text.viewfinder")
                     .font(.system(size: 72, weight: .light))
                     .foregroundStyle(.tint)
-                Text("Photograph a sign, menu or inscription")
+                Text("Translate a photo you already have")
                     .font(.title3.weight(.semibold))
                     .multilineTextAlignment(.center)
 
@@ -33,17 +32,10 @@ struct PhotoView: View {
                 }
                 .pickerStyle(.menu)
 
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button { showCamera = true } label: {
-                        Label("Take a photo", systemImage: "camera").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                }
                 PhotosPicker(selection: $item, matching: .images) {
                     Label("Choose a photo", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderedProminent)
                 .controlSize(.large)
 
                 Spacer()
@@ -56,9 +48,6 @@ struct PhotoView: View {
             .navigationDestination(item: $picked) { photo in
                 ResultView(photo: photo.image, sourceID: source.isEmpty ? nil : source, target: target)
             }
-            .fullScreenCover(isPresented: $showCamera) {
-                CameraPicker { image in picked = PickedPhoto(image: image) }.ignoresSafeArea()
-            }
             .onChange(of: item) { _, newItem in
                 guard let newItem else { return }
                 Task {
@@ -69,34 +58,5 @@ struct PhotoView: View {
                 }
             }
         }
-    }
-}
-
-/// The system camera, for one photo at a time.
-struct CameraPicker: UIViewControllerRepresentable {
-    let onPhoto: (UIImage) -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let parent: CameraPicker
-        init(_ parent: CameraPicker) { self.parent = parent }
-
-        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            if let image = info[.originalImage] as? UIImage { parent.onPhoto(image) }
-            parent.dismiss()
-        }
-
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { parent.dismiss() }
     }
 }

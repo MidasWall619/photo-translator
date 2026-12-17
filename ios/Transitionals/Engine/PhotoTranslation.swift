@@ -47,7 +47,8 @@ final class PhotoTranslation: ObservableObject {
             return
         }
         do {
-            let read = try await VisionReader().read(image, languages: readerLanguages, correctWords: StandIns.correctsWords(for: sourceID))
+            let reader = VisionReader(languages: readerLanguages, correctWords: StandIns.correctsWords(for: sourceID), smallestText: 1.0 / 120)
+            let read = try await reader.readPhoto(image)
             let pixels = RGBAImage(image)
             lines = Engine.group(read).enumerated().map { index, block in
                 let colours = pixels.map { Engine.colours(of: $0, in: block.rect) } ?? (paper: UIColor.white, ink: UIColor.black)
@@ -72,22 +73,28 @@ final class PhotoTranslation: ObservableObject {
                                                          target: Locale.Language(identifier: target))
     }
 
-    /// Called from `.translationTask`, which owns the session.
+    /// Called from `.translationTask`, which owns the session. Lines fill in one
+    /// at a time, so a line in another language can't sink the rest.
     func translate(with session: TranslationSession) async {
-        let requests = lines.map { TranslationSession.Request(sourceText: $0.block.text, clientIdentifier: String($0.id)) }
-        do {
-            let responses = try await session.translations(from: requests)
-            for response in responses {
-                guard let id = response.clientIdentifier.flatMap(Int.init), let i = lines.firstIndex(where: { $0.id == id }) else { continue }
+        var failed = 0
+        for i in lines.indices {
+            if Task.isCancelled { return }
+            do {
+                let response = try await session.translate(lines[i].block.text)
                 lines[i].translation = response.targetText
                 lines[i].detectedLanguage = response.sourceLanguage.minimalIdentifier
                 lines[i].warnings = Engine.check(source: lines[i].block.text, translation: response.targetText)
+            } catch {
+                failed += 1
             }
-            painted = Painter.paint(photo, lines: lines)
-            stage = .done
-        } catch {
-            stage = .failed("Translating failed: \(error.localizedDescription)")
         }
         configuration = nil
+        if failed == lines.count {
+            stage = .failed("Translating failed. If the text is already in \(StandIns.displayName(target)), there's nothing to translate.")
+            return
+        }
+        painted = Painter.paint(photo, lines: lines)
+        stage = .done
+        if failed > 0 { note = "\(failed) of \(lines.count) lines couldn't be translated. Tap them to see the original." }
     }
 }

@@ -65,24 +65,52 @@ enum StandIns {
 
 /// Reads text with Apple Vision. Results are in image pixels, top left at 0, 0.
 struct VisionReader {
-    func read(_ image: CGImage, languages: [String], correctWords: Bool) async throws -> [ReadLine] {
+    var languages: [String] = []       // empty: detect
+    var correctWords = true
+    /// Smallest text it looks for, as a share of the image height. Vision's
+    /// default of 1/32 skips the small print on menus, so photos go lower.
+    var smallestText: Float = 1.0 / 32
+
+    /// Blocking. Call it off the main thread.
+    func recognize(_ image: CGImage) throws -> [ReadLine] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = correctWords
+        request.minimumTextHeight = smallestText
+        if languages.isEmpty {
+            request.automaticallyDetectsLanguage = true
+        } else {
+            request.recognitionLanguages = languages
+        }
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        return (request.results ?? []).compactMap { observation -> ReadLine? in
+            guard let best = observation.topCandidates(1).first else { return nil }
+            let b = observation.boundingBox    // 0 to 1, bottom left origin
+            return ReadLine(text: best.string, confidence: best.confidence,
+                            rect: CGRect(x: b.minX * w, y: (1 - b.maxY) * h, width: b.width * w, height: b.height * h))
+        }
+    }
+
+    /// Reads a photo carefully: the whole page, then each doubtful line again
+    /// on its own, close up, keeping whichever reading the reader trusts more.
+    func readPhoto(_ image: CGImage) async throws -> [ReadLine] {
         try await Task.detached(priority: .userInitiated) {
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = correctWords
-            if languages.isEmpty {
-                request.automaticallyDetectsLanguage = true
-            } else {
-                request.recognitionLanguages = languages
+            var lines = try recognize(image)
+            let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+            for i in lines.indices where lines[i].confidence < 0.8 {
+                let r = lines[i].rect
+                let crop = r.insetBy(dx: -r.height * 0.5, dy: -r.height * 0.6).intersection(bounds).integral
+                guard !crop.isEmpty, let piece = image.cropping(to: crop) else { continue }
+                var close = self
+                close.smallestText = 0.2
+                guard let again = try? close.recognize(piece), again.count == 1, let better = again.first,
+                      better.confidence > lines[i].confidence,
+                      Engine.similarity(better.text, lines[i].text) > 0.5 else { continue }
+                lines[i].text = better.text
+                lines[i].confidence = better.confidence
             }
-            try VNImageRequestHandler(cgImage: image).perform([request])
-            let w = CGFloat(image.width), h = CGFloat(image.height)
-            return (request.results ?? []).compactMap { observation -> ReadLine? in
-                guard let best = observation.topCandidates(1).first else { return nil }
-                let b = observation.boundingBox    // 0 to 1, bottom left origin
-                return ReadLine(text: best.string, confidence: best.confidence,
-                                rect: CGRect(x: b.minX * w, y: (1 - b.maxY) * h, width: b.width * w, height: b.height * h))
-            }
+            return lines
         }.value
     }
 }

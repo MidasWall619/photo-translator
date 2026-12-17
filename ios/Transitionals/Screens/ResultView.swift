@@ -9,10 +9,16 @@ struct ResultView: View {
     @State private var selected: PaintedLine?
     @State private var zoom: CGFloat = 1
     @State private var settledZoom: CGFloat = 1
+    @State private var pan: CGSize = .zero
+    @State private var settledPan: CGSize = .zero
     @State private var saved = false
+    @State private var saveProblem = false
+    private let saveWhenDone: Bool
 
-    init(photo: UIImage, sourceID: String?, target: String) {
+    /// `saveWhenDone`: put the painted photo in the library as soon as it's ready, for pictures taken on the Live screen.
+    init(photo: UIImage, sourceID: String?, target: String, saveWhenDone: Bool = false) {
         _model = StateObject(wrappedValue: PhotoTranslation(photo: photo, sourceID: sourceID, target: target))
+        self.saveWhenDone = saveWhenDone
     }
 
     private var shown: UIImage { showOriginal ? model.photo : (model.painted ?? model.photo) }
@@ -34,10 +40,22 @@ struct ResultView: View {
                     }
                 }
                 .scaleEffect(zoom)
+                .offset(pan)
                 .gesture(MagnifyGesture()
                     .onChanged { zoom = max(1, min(6, settledZoom * $0.magnification)) }
-                    .onEnded { _ in settledZoom = zoom })
-                .onTapGesture(count: 2) { withAnimation { zoom = 1; settledZoom = 1 } }
+                    .onEnded { _ in
+                        settledZoom = zoom
+                        if zoom == 1 { withAnimation { pan = .zero; settledPan = .zero } }
+                    }
+                    .simultaneously(with: DragGesture(minimumDistance: 10)
+                        .onChanged { drag in
+                            guard zoom > 1 else { return }
+                            pan = CGSize(width: settledPan.width + drag.translation.width, height: settledPan.height + drag.translation.height)
+                        }
+                        .onEnded { _ in settledPan = pan }))
+                .onTapGesture(count: 2) {
+                    withAnimation { zoom = 1; settledZoom = 1; pan = .zero; settledPan = .zero }
+                }
             }
             .clipped()
             footer
@@ -48,20 +66,30 @@ struct ResultView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if model.painted != nil {
                     Button(saved ? "Saved" : "Save", systemImage: saved ? "checkmark" : "square.and.arrow.down") {
-                        UIImageWriteToSavedPhotosAlbum(shown, nil, nil, nil)
-                        saved = true
+                        Task { await save(shown) }
                     }
+                    .disabled(saved)
                     ShareLink(item: Image(uiImage: shown), preview: SharePreview("Translated photo", image: Image(uiImage: shown)))
                 }
             }
         }
         .task { await model.start() }
+        .onChange(of: model.painted) { _, painted in
+            if saveWhenDone, let painted { Task { await save(painted) } }
+        }
+        .onChange(of: showOriginal) { saved = false }
+        .sensoryFeedback(.success, trigger: saved) { _, now in now }
         .translationTask(model.configuration) { session in
             await model.translate(with: session)
         }
         .sheet(item: $selected) { line in
             LineDetailView(line: line, sourceName: model.sourceName).presentationDetents([.medium, .large])
         }
+    }
+
+    private func save(_ image: UIImage) async {
+        saved = await Library.save(image: image)
+        if !saved { saveProblem = true }
     }
 
     @ViewBuilder
@@ -101,6 +129,9 @@ struct ResultView: View {
                     Text("Original").tag(true)
                 }
                 .pickerStyle(.segmented)
+            }
+            if saveProblem {
+                Text("Couldn't save to Photos. Allow it in Settings → Privacy → Photos.").font(.caption).foregroundStyle(.orange)
             }
             Text("Don't rely on this alone for allergies or medicine.")
                 .font(.caption)

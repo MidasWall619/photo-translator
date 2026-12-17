@@ -11,26 +11,47 @@ enum Painter {
         return UIGraphicsImageRenderer(size: photo.size, format: format).image { context in
             photo.draw(at: .zero)
             for line in lines {
-                guard let translation = line.translation else { continue }
+                guard let translation = line.translation, translation != line.block.text else { continue }
                 draw(translation, over: line, minSize: minSize, in: context.cgContext)
             }
         }
     }
 
     private static func draw(_ text: String, over line: PaintedLine, minSize: CGFloat, in cg: CGContext) {
-        let pad = max(2, line.block.rect.height * 0.06)
-        let area = line.block.rect.insetBy(dx: -pad, dy: -pad)
+        let area = patch(for: line.block.rect)
         let fitted = Engine.fit(text, in: area.size, minSize: minSize)
         guard fitted.fits else { return }    // too small to read: it stays in the line list only
+        drawPatch(fitted, in: area, paper: line.paper, ink: line.ink, in: cg)
+    }
 
-        cg.setFillColor(line.paper.cgColor)
-        cg.fill(area)
+    /// The area painted over a line: a little larger, to cover ascenders and descenders.
+    static func patch(for rect: CGRect) -> CGRect {
+        let pad = max(2, rect.height * 0.12)
+        return rect.insetBy(dx: -pad, dy: -pad)
+    }
 
-        let font = font(size: CGFloat(fitted.size))
-        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: line.ink]
+    /// Paints the paper colour over the original words, then the fitted translation.
+    /// `cg` must have UIKit's top left origin.
+    static func drawPatch(_ fitted: Fitted, in area: CGRect, paper: UIColor, ink: UIColor, outline: UIColor? = nil, dashed: Bool = false, in cg: CGContext) {
+        let corner = min(area.height, area.width) * 0.12
+        let shape = CGPath(roundedRect: area, cornerWidth: corner, cornerHeight: corner, transform: nil)
         cg.saveGState()
         defer { cg.restoreGState() }
+        cg.setFillColor(paper.cgColor)
+        cg.addPath(shape)
+        cg.fillPath()
+        if let outline {
+            cg.setStrokeColor(outline.cgColor)
+            cg.setLineWidth(max(2, area.height * 0.04))
+            if dashed { cg.setLineDash(phase: 0, lengths: [area.height * 0.15, area.height * 0.1]) }
+            cg.addPath(shape)
+            cg.strokePath()
+            cg.setLineDash(phase: 0, lengths: [])
+        }
+        guard fitted.fits, !fitted.lines.isEmpty else { return }
 
+        let font = font(size: CGFloat(fitted.size))
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: ink]
         var box = area
         if fitted.rotated {    // a quarter turn clockwise, for tall narrow signs
             cg.translateBy(x: area.maxX, y: area.minY)

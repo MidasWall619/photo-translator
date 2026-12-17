@@ -10,7 +10,9 @@ struct TransitionalsApp: App {
                 WelcomeView()
             } else {
                 TabView {
-                    Tab("Photo", systemImage: "camera.viewfinder") { PhotoView() }
+                    Tab("Live", systemImage: "camera.viewfinder") { LiveView() }
+                    Tab("Photo", systemImage: "photo") { PhotoView() }
+                    Tab("Recordings", systemImage: "film.stack") { NavigationStack { RecordingsView() } }
                     Tab("Type", systemImage: "keyboard") { TypeView() }
                     Tab("Languages", systemImage: "globe") { LanguagesView() }
                 }
