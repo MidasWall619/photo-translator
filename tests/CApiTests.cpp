@@ -44,6 +44,27 @@ int main() {
     const pt_colours c = pt_sign_colours(white.data(), 40, 10, 160, {0, 0, 40, 10});
     CHECK(c.paper.r == 255 && pt_contrast(c.ink, c.paper) >= 4.5);
 
+    CHECK(pt_similarity("Ausgang", "Ausgang") == 1 && pt_similarity("Ausgang", nullptr) == 0 && pt_similarity("Ausgang", "Ausqang") > .8);
+
+    pt_tracker* tracker = pt_tracker_new();
+    const std::vector<pt_line> frame = {{"Ausgang", .9f, {100, 100, 300, 140}}};
+    take(pt_tracker_update(tracker, frame.data(), frame.size(), 1000.25));
+    const std::string tracks = take(pt_tracker_update(tracker, frame.data(), frame.size(), 1000.5));
+    CHECK(tracks == R"([{"id":1,"text":"Ausgang","version":1,"confidence":0.9,"box":[100,100,300,140],"firstSeen":1000.25,"lastSeen":1000.5,"hits":2,"stable":true}])");
+    CHECK(take(pt_tracker_update(tracker, nullptr, 0, 1010)) == "[]");
+    pt_tracker_free(tracker);
+    CHECK(take(pt_tracker_update(nullptr, frame.data(), 1, 0)) == "[]");
+
+    pt_transcript* transcript = pt_transcript_new();
+    pt_transcript_note(transcript, 1, 3.2, 7.9, "Ausgang", "Exit");
+    pt_transcript_note(transcript, 2, 1, 2, "Gleis", nullptr);
+    CHECK(take(pt_transcript_json(transcript)) ==
+          R"([{"track":2,"start":1,"end":2,"original":"Gleis","translation":""},{"track":1,"start":3.2,"end":7.9,"original":"Ausgang","translation":"Exit"}])");
+    CHECK(take(pt_transcript_text(transcript)).find("[00:03.2 – 00:07.9] Ausgang") != std::string::npos);
+    CHECK(take(pt_transcript_srt(transcript)).find("2\n00:00:03,200 --> 00:00:07,900\nExit") != std::string::npos);
+    pt_transcript_free(transcript);
+    CHECK(take(pt_transcript_srt(nullptr)).empty());
+
     std::cout << (failures ? "FAILED: " + std::to_string(failures) : "All C interface tests passed") << "\n";
     return failures != 0;
 }

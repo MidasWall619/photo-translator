@@ -14,6 +14,8 @@ add_library(pt_engine STATIC
     engine/src/Languages.cpp
     engine/src/Runes.cpp
     engine/src/TextFit.cpp
+    engine/src/Tracking.cpp
+    engine/src/Transcript.cpp
     engine/src/Utf8.cpp)
 target_include_directories(pt_engine PUBLIC engine/include)
 set_target_properties(pt_engine PROPERTIES POSITION_INDEPENDENT_CODE ON)

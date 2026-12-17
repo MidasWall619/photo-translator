@@ -4,6 +4,8 @@
 #include "pt/Languages.h"
 #include "pt/Runes.h"
 #include "pt/TextFit.h"
+#include "pt/Tracking.h"
+#include "pt/Transcript.h"
 #include "pt/Utf8.h"
 #include <cmath>
 #include <iostream>
@@ -101,8 +103,70 @@ static void routing() {
         for (auto t : findLanguage(id)->translators) CHECK(t != Translator::HyMt2);
 }
 
+static Block block(const char* text, Box b, float confidence = .9f) {
+    Block k;
+    k.text = text; k.box = b; k.confidence = confidence;
+    return k;
+}
+
+static void tracking() {
+    CHECK(overlap({0, 0, 10, 10}, {0, 0, 10, 10}) == 1 && overlap({0, 0, 10, 10}, {20, 20, 30, 30}) == 0);
+    CHECK(overlap({0, 0, 10, 10}, {5, 0, 15, 10}) > .33f && overlap({0, 0, 10, 10}, {5, 0, 15, 10}) < .34f);
+    CHECK(similarity("Ausgang", "Ausgang") == 1 && similarity("Ausgang", "Ausqang") > .8f && similarity("Ausgang", "Bahnhof") < .3f);
+    CHECK(similarity("", "") == 1 && similarity("abc", "") == 0);
+
+    Tracker t;
+    auto a = t.update({block("Ausgang", {100, 100, 300, 140}), block("Bahnhof", {100, 300, 300, 340})}, 0);
+    CHECK(a.size() == 2 && !a[0].stable && a[0].id != a[1].id && a[0].version == 1);
+    // A misread on one frame doesn't win the vote, and the box is smoothed.
+    auto b = t.update({block("Ausqang", {110, 100, 310, 140}, .5f), block("Bahnhof", {100, 300, 300, 340})}, .3);
+    CHECK(b.size() == 2 && b[0].id == a[0].id && b[0].text == "Ausgang" && !b[0].stable);
+    CHECK(b[0].box.x0 > 100 && b[0].box.x0 < 110);
+    CHECK(b[1].stable && b[1].hits == 2);
+    auto c = t.update({block("Ausgang", {110, 100, 310, 140})}, .6);
+    CHECK(c[0].stable && c[0].text == "Ausgang" && c[0].version == 1);
+    // A camera pan: the same words far away still belong to the same track.
+    auto d = t.update({block("Ausgang", {400, 500, 600, 540})}, .9);
+    CHECK(d[0].id == a[0].id && d[0].box.x0 == 400);
+    // Unseen for longer than maxAge: gone. New words: a new track.
+    auto e = t.update({block("Gleis 3", {100, 100, 300, 140})}, 2.5);
+    CHECK(e.size() == 1 && e[0].id > a[1].id && e[0].firstSeen == 2.5);
+    CHECK(t.update({}, 10).empty());
+    // A better reading that wins the vote bumps the version.
+    Tracker u;
+    u.update({block("Ausqang", {0, 0, 200, 40}, .4f)}, 0);
+    u.update({block("Ausgang", {0, 0, 200, 40}, .9f)}, .1);
+    auto f = u.update({block("Ausgang", {0, 0, 200, 40}, .9f)}, .2);
+    CHECK(f[0].text == "Ausgang" && f[0].version == 2 && f[0].stable);
+}
+
+static void transcripts() {
+    CHECK(timestamp(75.25, false) == "01:15.2" && timestamp(75.25, true) == "00:01:15,250");
+    CHECK(timestamp(3725.5, false) == "1:02:05.5" && timestamp(-3, false) == "00:00.0");
+
+    Transcript t;
+    t.note(1, 3.2, 4.0, "Ausgang", "Exit");
+    t.note(1, 3.2, 7.9, "Ausgang", "");                       // extends, keeps the translation
+    t.note(2, 1.0, 2.0, "Gleis 3", "Platform 3");
+    t.note(2, 1.0, 2.5, "Gleis 3 ->", "Platform 3 ->");       // a better reading of the same sign
+    t.note(3, 9.0, 10.0, "Ausgang", "Exit");                  // back after a short loss: joined
+    t.note(4, 30.0, 31.0, "Ausgang", "Exit");                 // much later: a new entry
+    t.note(5, 0, 0, "", "nothing");                           // ignored
+    auto e = t.entries();
+    CHECK(e.size() == 3);
+    CHECK(e[0].original == "Gleis 3 ->" && e[0].translation == "Platform 3 ->" && e[0].end == 2.5);
+    CHECK(e[1].original == "Ausgang" && e[1].start == 3.2 && e[1].end == 10.0 && e[1].translation == "Exit");
+    CHECK(e[2].start == 30.0);
+    CHECK(t.text().find("[00:03.2 – 00:10.0] Ausgang\n    Exit\n") != std::string::npos);
+    CHECK(t.srt().rfind("1\n00:00:01,000 --> 00:00:02,500\nPlatform 3 ->\n\n2\n", 0) == 0);
+    CHECK(t.srt().find("00:00:30,000 --> 00:00:31,000") != std::string::npos);
+    Transcript blink;
+    blink.note(1, 5, 5, "Hi", "");
+    CHECK(blink.srt() == "1\n00:00:05,000 --> 00:00:06,000\nHi\n\n");   // shown for at least a second
+}
+
 int main() {
-    utf8(); grouping(); colours(); fitting(); checks(); runes(); routing();
+    utf8(); grouping(); colours(); fitting(); checks(); runes(); routing(); tracking(); transcripts();
     std::cout << (failures ? "FAILED: " : "All engine tests passed") << (failures ? std::to_string(failures) : "") << "\n";
     return failures != 0;
 }

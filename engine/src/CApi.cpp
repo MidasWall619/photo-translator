@@ -5,6 +5,8 @@
 #include "pt/Languages.h"
 #include "pt/Runes.h"
 #include "pt/TextFit.h"
+#include "pt/Tracking.h"
+#include "pt/Transcript.h"
 #include "pt/Utf8.h"
 #include <cmath>
 #include <cstdio>
@@ -38,11 +40,11 @@ struct Json {
         out += '"';
     }
     Json& str(const std::string& s) { comma(); quote(s); return *this; }
-    Json& num(double v) {
+    Json& num(double v, int digits = 6) {
         comma();
         if (!std::isfinite(v)) { out += '0'; return *this; }
         char buf[32];
-        std::snprintf(buf, sizeof buf, "%.6g", v);
+        std::snprintf(buf, sizeof buf, "%.*g", digits, v);
         out += buf;
         return *this;
     }
@@ -57,6 +59,14 @@ struct Json {
 };
 
 Box box(pt_box b) { return {b.x0, b.y0, b.x1, b.y1}; }
+
+std::vector<Line> linesFrom(const pt_line* lines, size_t count) {
+    std::vector<Line> in;
+    if (lines) for (size_t i = 0; i < count; ++i) in.push_back({lines[i].text ? lines[i].text : "", lines[i].confidence, box(lines[i].box)});
+    return in;
+}
+
+void putBox(Json& j, const Box& b) { j.open('[').num(b.x0).num(b.y0).num(b.x1).num(b.y1).close(']'); }
 pt_rgb rgb(Rgb c) { return {c.r, c.g, c.b}; }
 const char* text(const char* s) { return s ? s : ""; }
 
@@ -85,15 +95,14 @@ const char* name(Translator t) {
 extern "C" {
 
 char* pt_group_lines(const pt_line* lines, size_t count) {
-    std::vector<Line> in;
-    if (lines) for (size_t i = 0; i < count; ++i) in.push_back({text(lines[i].text), lines[i].confidence, box(lines[i].box)});
     Json j;
     j.open('[');
-    for (const auto& b : groupLines(in)) {
+    for (const auto& b : groupLines(linesFrom(lines, count))) {
         j.open('{');
         j.key("text").str(b.text);
         j.key("confidence").num(b.confidence);
-        j.key("box").open('[').num(b.box.x0).num(b.box.y0).num(b.box.x1).num(b.box.y1).close(']');
+        j.key("box");
+        putBox(j, b.box);
         j.key("vertical").boolean(b.vertical);
         j.key("lines").open('[');
         for (size_t i : b.lines) j.num(static_cast<double>(i));
@@ -123,6 +132,8 @@ char* pt_fit_text(const char* s, float width, float height, float min_size, pt_m
     j.key("fits").boolean(f.fits);
     return j.close('}').release();
 }
+
+double pt_similarity(const char* a, const char* b) { return similarity(text(a), text(b)); }
 
 char* pt_check_translation(const char* source, const char* translation) {
     const Warnings w = checkTranslation(text(source), text(translation));
@@ -168,6 +179,65 @@ char* pt_languages(void) {
     }
     return j.close(']').release();
 }
+
+struct pt_tracker { pt::Tracker tracker; };
+struct pt_transcript { pt::Transcript transcript; };
+
+pt_tracker* pt_tracker_new(void) { return new pt_tracker{}; }
+void pt_tracker_free(pt_tracker* t) { delete t; }
+
+char* pt_tracker_update(pt_tracker* t, const pt_line* lines, size_t count, double time) {
+    Json j;
+    j.open('[');
+    if (t)
+        for (const auto& k : t->tracker.update(groupLines(linesFrom(lines, count)), time)) {
+            j.open('{');
+            j.key("id").num(k.id);
+            j.key("text").str(k.text);
+            j.key("version").num(k.version);
+            j.key("confidence").num(k.confidence);
+            j.key("box");
+            putBox(j, k.box);
+            j.key("firstSeen").num(k.firstSeen, 10);
+            j.key("lastSeen").num(k.lastSeen, 10);
+            j.key("hits").num(k.hits);
+            j.key("stable").boolean(k.stable);
+            j.close('}');
+        }
+    return j.close(']').release();
+}
+
+pt_transcript* pt_transcript_new(void) { return new pt_transcript{}; }
+void pt_transcript_free(pt_transcript* t) { delete t; }
+
+void pt_transcript_note(pt_transcript* t, int track, double start, double end, const char* original, const char* translation) {
+    if (t) t->transcript.note(track, start, end, text(original), text(translation));
+}
+
+char* pt_transcript_json(const pt_transcript* t) {
+    Json j;
+    j.open('[');
+    if (t)
+        for (const auto& e : t->transcript.entries()) {
+            j.open('{');
+            j.key("track").num(e.track);
+            j.key("start").num(e.start, 10);
+            j.key("end").num(e.end, 10);
+            j.key("original").str(e.original);
+            j.key("translation").str(e.translation);
+            j.close('}');
+        }
+    return j.close(']').release();
+}
+
+static char* copy(const std::string& s) {
+    char* p = static_cast<char*>(std::malloc(s.size() + 1));
+    if (p) std::memcpy(p, s.c_str(), s.size() + 1);
+    return p;
+}
+
+char* pt_transcript_text(const pt_transcript* t) { return copy(t ? t->transcript.text() : ""); }
+char* pt_transcript_srt(const pt_transcript* t) { return copy(t ? t->transcript.srt() : ""); }
 
 void pt_free(char* s) { std::free(s); }
 

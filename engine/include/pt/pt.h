@@ -32,6 +32,9 @@ double pt_contrast(pt_rgb a, pt_rgb b);
 /* {"lines": [...], "size", "rotated", "fits"} */
 char* pt_fit_text(const char* text, float width, float height, float min_size, pt_measure measure, void* context);
 
+/* 1 for the same text, 0 for nothing in common, by edit distance. */
+double pt_similarity(const char* a, const char* b);
+
 /* {"missingNumbers": [...], "repeats", "tooLong", "any"} */
 char* pt_check_translation(const char* source, const char* translation);
 
@@ -40,6 +43,23 @@ char* pt_read_runes(const char* text);
 
 /* [{"id", "name", "readers": [...], "translators": [...], "experimental"}] */
 char* pt_languages(void);
+
+/* Live camera: follows sentences from frame to frame. Feed each frame's
+ * lines (not yet grouped) with the time in seconds. Returns the live tracks:
+ * [{"id", "text", "version", "confidence", "box", "firstSeen", "lastSeen", "hits", "stable"}] */
+typedef struct pt_tracker pt_tracker;
+pt_tracker* pt_tracker_new(void);
+char* pt_tracker_update(pt_tracker* tracker, const pt_line* lines, size_t count, double time);
+void pt_tracker_free(pt_tracker* tracker);
+
+/* Recording transcript. Times are seconds from the start of the recording. */
+typedef struct pt_transcript pt_transcript;
+pt_transcript* pt_transcript_new(void);
+void pt_transcript_note(pt_transcript* transcript, int track, double start, double end, const char* original, const char* translation);
+char* pt_transcript_json(const pt_transcript* transcript);    /* [{"track", "start", "end", "original", "translation"}] */
+char* pt_transcript_text(const pt_transcript* transcript);
+char* pt_transcript_srt(const pt_transcript* transcript);
+void pt_transcript_free(pt_transcript* transcript);
 
 void pt_free(char* text);
 
