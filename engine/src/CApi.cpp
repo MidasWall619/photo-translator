@@ -180,10 +180,10 @@ char* pt_languages(void) {
     return j.close(']').release();
 }
 
-struct pt_tracker { pt::Tracker tracker; };
+struct pt_tracker { pt::Tracker tracker{pt::TrackerOptions{}}; };
 struct pt_transcript { pt::Transcript transcript; };
 
-pt_tracker* pt_tracker_new(void) { return new pt_tracker{}; }
+pt_tracker* pt_tracker_new(void) { return new pt_tracker(); }
 void pt_tracker_free(pt_tracker* t) { delete t; }
 
 char* pt_tracker_update(pt_tracker* t, const pt_line* lines, size_t count, double time) {
@@ -207,7 +207,7 @@ char* pt_tracker_update(pt_tracker* t, const pt_line* lines, size_t count, doubl
     return j.close(']').release();
 }
 
-pt_transcript* pt_transcript_new(void) { return new pt_transcript{}; }
+pt_transcript* pt_transcript_new(void) { return new pt_transcript(); }
 void pt_transcript_free(pt_transcript* t) { delete t; }
 
 void pt_transcript_note(pt_transcript* t, int track, double start, double end, const char* original, const char* translation) {
