@@ -41,9 +41,9 @@ jobs:
           bash -n testkit/kit
 
   # The iPhone app, built for the simulator on GitHub's Mac. No signing needed.
-  # macOS 15 machines are easier to get than macOS 26 ones; Xcode 26 is on both.
+  # Intel Macs, which GitHub has more of than Apple silicon ones. Xcode 26 is on both.
   ios-app:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
