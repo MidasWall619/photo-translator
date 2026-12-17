@@ -84,6 +84,6 @@ What that means today:
 
 All of the stand-in code is in `Engine/StandIns.swift`, so swapping in the winners later touches one file and the pipeline.
 
-## Not yet checked
+## Checked so far
 
-This was written without a Mac, so it hasn't been compiled. Expect a few small fixes on the first build. Paste any Xcode errors into the project thread.
+GitHub builds the app on a Mac for every change (the `ios-app` check). It hasn't run on a real iPhone yet, so the camera, recording and document scanning still need their first try on the phone.
