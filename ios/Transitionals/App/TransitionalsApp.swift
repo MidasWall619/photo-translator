@@ -12,7 +12,7 @@ struct TransitionalsApp: App {
                 TabView {
                     Tab("Live", systemImage: "camera.viewfinder") { LiveView() }
                     Tab("Photo", systemImage: "photo") { PhotoView() }
-                    Tab("Recordings", systemImage: "film.stack") { NavigationStack { RecordingsView() } }
+                    Tab("Documents", systemImage: "doc.viewfinder") { DocumentsView() }
                     Tab("Type", systemImage: "keyboard") { TypeView() }
                     Tab("Languages", systemImage: "globe") { LanguagesView() }
                 }

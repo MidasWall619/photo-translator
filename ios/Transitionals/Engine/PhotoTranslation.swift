@@ -47,13 +47,7 @@ final class PhotoTranslation: ObservableObject {
             return
         }
         do {
-            let reader = VisionReader(languages: readerLanguages, correctWords: StandIns.correctsWords(for: sourceID), smallestText: 1.0 / 120)
-            let read = try await reader.readPhoto(image)
-            let pixels = RGBAImage(image)
-            lines = Engine.group(read).enumerated().map { index, block in
-                let colours = pixels.map { Engine.colours(of: $0, in: block.rect) } ?? (paper: UIColor.white, ink: UIColor.black)
-                return PaintedLine(id: index, block: block, paper: colours.paper, ink: colours.ink)
-            }
+            lines = try await PagePipeline.read(image, languages: readerLanguages, sourceID: sourceID)
         } catch {
             stage = .failed("Reading failed: \(error.localizedDescription)")
             return
@@ -79,14 +73,9 @@ final class PhotoTranslation: ObservableObject {
         var failed = 0
         for i in lines.indices {
             if Task.isCancelled { return }
-            do {
-                let response = try await session.translate(lines[i].block.text)
-                lines[i].translation = response.targetText
-                lines[i].detectedLanguage = response.sourceLanguage.minimalIdentifier
-                lines[i].warnings = Engine.check(source: lines[i].block.text, translation: response.targetText)
-            } catch {
-                failed += 1
-            }
+            var line = lines[i]
+            if !(await PagePipeline.translate(&line, with: session)) { failed += 1 }
+            lines[i] = line
         }
         configuration = nil
         if failed == lines.count {
@@ -96,5 +85,32 @@ final class PhotoTranslation: ObservableObject {
         painted = Painter.paint(photo, lines: lines)
         stage = .done
         if failed > 0 { note = "\(failed) of \(lines.count) lines couldn't be translated. Tap them to see the original." }
+    }
+}
+
+/// The careful photo path, shared by single photos and document pages.
+enum PagePipeline {
+    /// Reads, groups into sentences and finds each sentence's colours.
+    static func read(_ image: CGImage, languages: [String], sourceID: String?) async throws -> [PaintedLine] {
+        let reader = VisionReader(languages: languages, correctWords: StandIns.correctsWords(for: sourceID), smallestText: 1.0 / 120)
+        let read = try await reader.readPhoto(image)
+        let pixels = RGBAImage(image)
+        return Engine.group(read).enumerated().map { index, block in
+            let colours = pixels.map { Engine.colours(of: $0, in: block.rect) } ?? (paper: UIColor.white, ink: UIColor.black)
+            return PaintedLine(id: index, block: block, paper: colours.paper, ink: colours.ink)
+        }
+    }
+
+    /// Translates one line in place. False if it couldn't be translated.
+    static func translate(_ line: inout PaintedLine, with session: TranslationSession) async -> Bool {
+        do {
+            let response = try await session.translate(line.block.text)
+            line.translation = response.targetText
+            line.detectedLanguage = response.sourceLanguage.minimalIdentifier
+            line.warnings = Engine.check(source: line.block.text, translation: response.targetText)
+            return true
+        } catch {
+            return false
+        }
     }
 }

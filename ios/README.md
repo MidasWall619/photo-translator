@@ -31,6 +31,7 @@ Run `xcodegen` again whenever files are added. The `.xcodeproj` isn't kept in gi
 | Live, red button | Records video with the translations painted into every frame, plus sound. When you stop, the video goes to Photos and its transcript opens |
 | Recordings | Every recording with its timestamped transcript. Tap a line to jump to that moment. Share the video, the transcript and subtitles |
 | Photo | Translate a photo already in your library |
+| Documents | Photograph pages one after another. Apple's document camera finds each page's edges and straightens it. Each document is a folder with the original and translated pages and a PDF of each |
 | Result | The painted photo. Original/translated switch, pinch to zoom and drag, save and share |
 | Line details | Original, translation, reading confidence, number and repetition warnings, copy |
 | Type | Typed or pasted text, and a rune keyboard that shows every possible reading |
@@ -48,6 +49,17 @@ Each recording is kept in the app's folder, which the Files app shows under **On
 - a small `.json` file the app reads
 
 The transcript only lists a line once the reader has seen the same words at least twice, so one bad frame doesn't add a garbled line. When the camera loses a sign for under two seconds and finds it again, it stays one entry.
+
+### Documents
+
+Each document is a folder in the Files app under **On My iPhone → Transitionals → Translated Documents**:
+
+- `Original/` and `Translated/`, with one picture per page
+- `<name> (original).pdf` and `<name> (translated).pdf`
+- `<name> (text).txt`, every page's text with its translation
+- `document.json`, which the app reads
+
+Add more pages to a document at any time. If the app is closed while it's translating, it picks up the missing pages next time the document is opened. Rename a document from its Share menu.
 
 ### How live mode stays accurate
 
